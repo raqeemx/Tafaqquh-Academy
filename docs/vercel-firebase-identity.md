@@ -1,5 +1,7 @@
 # هوية تشغيل Firebase من Vercel بدون مفاتيح دائمة
 
+**هذا المسار اختياري وغير معتمد لخطة Spark الحالية.** تشترط إرشادات Google للتحضير له تفعيل الفوترة. لا تفعّل الفوترة؛ اتبع [دليل Spark](spark-vercel-activation.md) بدلًا منه.
+
 هذه آلية الربط المقترحة للمشروع الحالي فقط، وليست إثباتًا أن IAM أو Firestore في السحابة جاهزان. لا تنفذ أي أمر قبل مراجعة المالك. لا تنشئ مشروع Firebase آخر ولا تفعل الفوترة. إذا تطلب إعداد ما خطة مدفوعة فتوقف.
 
 ## الإعدادات المعتمدة
@@ -39,6 +41,7 @@
 ## Vercel
 
 أضف المتغيرات التالية إلى Production فقط (معرفات لا أسرار):
+- FIREBASE_ADMIN_AUTH_MODE: federation
 - GCP_SERVICE_ACCOUNT_EMAIL: academy-vercel-runtime@tafaqquh-academy.iam.gserviceaccount.com
 - GCP_WORKLOAD_IDENTITY_POOL_ID: المعرف الذي أنشأه المالك.
 - GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID: المعرف الذي أنشأه المالك.
