@@ -1,4 +1,4 @@
-// No private keys, token files, or external credentials JSON are accepted.
+// Federation mode accepts no private keys, token files, or external credentials JSON.
 export const project = "tafaqquh-academy";
 export const projectNumber = "1030580627418";
 export const issuer = "https://oidc.vercel.com/rqeems-projects";
