@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { federationConfig } from "../src/lib/firebase/vercel-identity.mjs";
 const productionProject = "tafaqquh-academy";
 const productionNumber = "1030580627418";
 const publicKeys = [
@@ -129,6 +130,20 @@ export function validateProduction(env) {
   )
     errors.push("Admin APIs require the reviewed web Auth configuration.");
 
+  if (env.FIREBASE_ADMIN_ENABLED === "true") {
+    try {
+      federationConfig(env);
+    } catch {
+      errors.push("Production Admin requires the dedicated Vercel workload identity configuration.");
+    }
+  }
+  if (
+    env.NEXT_PUBLIC_PRIVACY_POLICY_APPROVED === "true" &&
+    (env.NEXT_PUBLIC_FIREBASE_AUTH_ENABLED !== "true" ||
+      env.FIREBASE_ADMIN_ENABLED !== "true")
+  )
+    errors.push("Public registration requires both Auth and Admin services.");
+  
   // The Firebase web config is public, but every value must match this app.
   if (env.NEXT_PUBLIC_FIREBASE_AUTH_ENABLED === "true") {
     for (const key of publicKeys)
