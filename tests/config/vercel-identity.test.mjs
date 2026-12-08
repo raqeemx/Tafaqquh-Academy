@@ -7,6 +7,7 @@ import { createFederatedAuth } from "../../src/lib/firebase/vercel-auth.mjs";
 import { validateCloudBuild } from "../../scripts/check-staging.mjs";
 
 const env = {
+  FIREBASE_ADMIN_AUTH_MODE: "federation",
   APP_ENV: "production",
   NEXT_PUBLIC_APP_ENV: "production",
   VERCEL: "1",
@@ -85,7 +86,7 @@ test("Google SDK can construct a renewable credential lazily and reads a fresh s
   assert.equal(await client.retrieveSubjectToken(), assertion({ exp: now + 3601 }));
   assert.equal(await client.retrieveSubjectToken(), assertion({ exp: now + 3602 }));
 });
-test("Admin activation requires federation and registration requires Admin", () => {
+test("Admin activation requires the selected federation configuration and registration requires Admin", () => {
   assert.deepEqual(validateCloudBuild({ ...env, ...web, FIREBASE_ADMIN_ENABLED: "true" }), []);
   assert.notDeepEqual(validateCloudBuild({ ...env, ...web, FIREBASE_ADMIN_ENABLED: "true", GCP_SERVICE_ACCOUNT_EMAIL: "" }), []);
   assert.notDeepEqual(validateCloudBuild({ ...env, ...web, FIREBASE_ADMIN_ENABLED: "false", NEXT_PUBLIC_PRIVACY_POLICY_APPROVED: "true", NEXT_PUBLIC_PRIVACY_CONTROLLER: "test", NEXT_PUBLIC_PRIVACY_CONTACT: "test", NEXT_PUBLIC_PRIVACY_RETENTION: "test" }), []);
