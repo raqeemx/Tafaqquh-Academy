@@ -27,6 +27,7 @@ export function getAdminServices() {
   const emulated = process.env.FIREBASE_USE_EMULATORS === "true";
   if (
     process.env.FIREBASE_ADMIN_ENABLED !== "true" ||
+    (process.env.VERCEL === "1" && environment !== "production") ||
     !validFirebaseTarget(
       environment,
       projectId,
