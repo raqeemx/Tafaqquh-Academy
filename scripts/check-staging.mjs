@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { federationConfig } from "../src/lib/firebase/vercel-identity.mjs";
+import { validateAdminCredentialMode } from "../src/lib/firebase/service-account-config.mjs";
 const productionProject = "tafaqquh-academy";
 const productionNumber = "1030580627418";
 const publicKeys = [
@@ -132,9 +132,9 @@ export function validateProduction(env) {
 
   if (env.FIREBASE_ADMIN_ENABLED === "true") {
     try {
-      federationConfig(env);
+      validateAdminCredentialMode(env);
     } catch {
-      errors.push("Production Admin requires the dedicated Vercel workload identity configuration.");
+      errors.push("Production Admin requires an explicitly selected, valid dedicated credential configuration.");
     }
   }
   if (
@@ -179,6 +179,16 @@ export function validateProduction(env) {
 
 export function validateCloudBuild(env) {
   const errors = [...validateStaging(env), ...validateProduction(env)];
+  if (
+    env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON &&
+    (env.APP_ENV !== "production" ||
+      env.NEXT_PUBLIC_APP_ENV !== "production" ||
+      env.VERCEL !== "1" ||
+      env.VERCEL_ENV !== "production" ||
+      env.FIREBASE_ADMIN_AUTH_MODE !== "service-account")
+  )
+    errors.push("Private Firebase credentials may be present only in the selected production mode.");
+
   if (
     env.K_SERVICE ||
     env.FIREBASE_APP_HOSTING === "true" ||
