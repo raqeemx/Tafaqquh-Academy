@@ -1,7 +1,35 @@
 import "server-only";
-import { applicationDefault, getApps, initializeApp } from "firebase-admin/app";
+import { applicationDefault, cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { Firestore, getFirestore } from "firebase-admin/firestore";
+import { headers } from "next/headers";
+import { createFederatedAuth } from "./vercel-auth.mjs";
+import { serviceAccountConfig, validateAdminCredentialMode } from "./service-account-config.mjs";
+
+let productionServices: { auth: ReturnType<typeof getAuth>; db: Firestore } | undefined;
+function getProductionServices() {
+  // Validate the deployment identity and use a distinct client from local ADC.
+  // Never request a token at module load or during the build.
+  if (!productionServices) {
+    validateAdminCredentialMode(process.env);
+    if (process.env.FIREBASE_ADMIN_AUTH_MODE === "service-account") {
+      const config = serviceAccountConfig(process.env);
+      // The dedicated account is explicitly selected; never fall back to a default or owner credential.
+      const app = getApps().find((item) => item.name === "academy-production-server") ??
+        initializeApp({ projectId: config.projectId, credential: cert(config) }, "academy-production-server");
+      productionServices = { auth: getAuth(app), db: getFirestore(app) };
+      return productionServices;
+    }
+    const { credential, googleAuth } = createFederatedAuth(process.env, async () =>
+      (await headers()).get("x-vercel-oidc-token"),
+    );
+    const app = getApps().find((item) => item.name === "academy-production-server") ??
+      initializeApp({ projectId: "tafaqquh-academy", credential }, "academy-production-server");
+    const db = new Firestore({ projectId: "tafaqquh-academy", auth: googleAuth, preferRest: true });
+    productionServices = { auth: getAuth(app), db };
+  }
+  return productionServices;
+}
 import { validFirebaseTarget } from "./environment";
 export function getAdminServices() {
   const environment = process.env.APP_ENV ?? "local";
@@ -9,6 +37,9 @@ export function getAdminServices() {
   const emulated = process.env.FIREBASE_USE_EMULATORS === "true";
   if (
     process.env.FIREBASE_ADMIN_ENABLED !== "true" ||
+    (Boolean(process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON) &&
+      (environment !== "production" || process.env.VERCEL !== "1" || process.env.VERCEL_ENV !== "production")) ||
+    (process.env.VERCEL === "1" && environment !== "production") ||
     !validFirebaseTarget(
       environment,
       projectId,
@@ -34,6 +65,7 @@ export function getAdminServices() {
       : Boolean(authHost || firestoreHost)
   )
     throw new Error("firebase/invalid-emulator-configuration");
+  if (environment === "production") return getProductionServices();
   const app =
     getApps().find((item) => item.name === "academy-server") ??
     initializeApp(

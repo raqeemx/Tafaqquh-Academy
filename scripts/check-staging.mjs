@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { validateAdminCredentialMode } from "../src/lib/firebase/service-account-config.mjs";
 const productionProject = "tafaqquh-academy";
 const productionNumber = "1030580627418";
 const publicKeys = [
@@ -129,6 +130,20 @@ export function validateProduction(env) {
   )
     errors.push("Admin APIs require the reviewed web Auth configuration.");
 
+  if (env.FIREBASE_ADMIN_ENABLED === "true") {
+    try {
+      validateAdminCredentialMode(env);
+    } catch {
+      errors.push("Production Admin requires an explicitly selected, valid dedicated credential configuration.");
+    }
+  }
+  if (
+    env.NEXT_PUBLIC_PRIVACY_POLICY_APPROVED === "true" &&
+    (env.NEXT_PUBLIC_FIREBASE_AUTH_ENABLED !== "true" ||
+      env.FIREBASE_ADMIN_ENABLED !== "true")
+  )
+    errors.push("Public registration requires both Auth and Admin services.");
+  
   // The Firebase web config is public, but every value must match this app.
   if (env.NEXT_PUBLIC_FIREBASE_AUTH_ENABLED === "true") {
     for (const key of publicKeys)
@@ -164,6 +179,16 @@ export function validateProduction(env) {
 
 export function validateCloudBuild(env) {
   const errors = [...validateStaging(env), ...validateProduction(env)];
+  if (
+    env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON &&
+    (env.APP_ENV !== "production" ||
+      env.NEXT_PUBLIC_APP_ENV !== "production" ||
+      env.VERCEL !== "1" ||
+      env.VERCEL_ENV !== "production" ||
+      env.FIREBASE_ADMIN_AUTH_MODE !== "service-account")
+  )
+    errors.push("Private Firebase credentials may be present only in the selected production mode.");
+
   if (
     env.K_SERVICE ||
     env.FIREBASE_APP_HOSTING === "true" ||
