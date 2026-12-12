@@ -145,10 +145,10 @@ export function validateProduction(env) {
     errors.push("Public registration requires both Auth and Admin services.");
   
   // An approved flag alone cannot enable the old self-registration flow.
-  // Production stays closed until the age/guardian and transfer requirements
+  // Production stays closed until the adult eligibility and transfer requirements
   // have been implemented, tested and separately approved.
   if (env.NEXT_PUBLIC_PRIVACY_POLICY_APPROVED === "true")
-    errors.push("Live enrollment is on hold pending reviewed age and guardian-consent implementation.");
+    errors.push("Live enrollment is on hold pending reviewed adult age eligibility and privacy requirements.");
 
   // The Firebase web config is public, but every value must match this app.
   if (env.NEXT_PUBLIC_FIREBASE_AUTH_ENABLED === "true") {
