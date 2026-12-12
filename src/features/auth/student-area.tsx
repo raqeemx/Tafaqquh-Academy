@@ -196,7 +196,9 @@ export function StudentArea() {
         profile && (
           <div className="notice">
             <h2>
-              {profile.status === "approved"
+              {profile.withdrawn
+                ? "الموافقة مسحوبة"
+                : profile.status === "approved"
                 ? "تم قبول تسجيلك"
                 : profile.status === "pending"
                   ? "طلبك قيد المراجعة"
@@ -207,7 +209,9 @@ export function StudentArea() {
                       : "الوصول غير متاح"}
             </h2>
             <p>
-              {profile.status === "pending"
+              {profile.withdrawn
+                ? "أُوقف الوصول التعليمي. يمكنك التواصل بشأن بياناتك."
+                : profile.status === "pending"
                 ? "ستراجع الإدارة طلبك. لا يتاح المحتوى المقيد قبل القبول وتأكيد البريد."
                 : profile.status === "approved"
                   ? "تظهر البرامج التي تتيحها الإدارة لك بعد تأكيد بريدك والموافقة الحالية."
