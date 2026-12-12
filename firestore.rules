@@ -4,8 +4,9 @@ service cloud.firestore {
     // Owner-only control, absent/closed/wrong policy version denies live admissions.
     // No client can set this document. Production and tests use the same rules.
     function admissionsOpen() {
-      let gate = get(/databases/$(database)/documents/system/admissions).data;
-      return gate.open == true && gate.policyVersion == '2026-12-12.adults-v1';
+      return exists(/databases/$(database)/documents/system/admissions)
+        && get(/databases/$(database)/documents/system/admissions).data.open == true
+        && get(/databases/$(database)/documents/system/admissions).data.policyVersion == '2026-12-12.adults-v1';
     }
     function owner(uid) { return request.auth != null && request.auth.uid == uid; }
     function currentConsent(data) {

@@ -2,6 +2,8 @@
 
 هذا الدليل لتحضير **المشروع الموجود** `tafaqquh-academy` على `https://tafaqquh-academy.vercel.app`، دون Staging أو مشروع Firebase إضافي.
 
+> **تحديث التسجيل للبالغين:** اتبع [دليل إطلاق التسجيل والخصوصية](privacy-guardian-launch.md) لإصدار السياسة وبوابة القبول ونشر القواعد. الإعدادات القديمة للخصوصية لا تكفي بعد الآن.
+>
 > لا تفعّل التسجيل العام من مجرد توفر الرابط. لا تنشر قواعد Firestore أو تضف بيانات اعتماد الإنتاج إلى GitHub. لا تُنفّذ أية خطوة سحابية دون مراجعة المالك.
 
 ## ترتيب التنفيذ
@@ -22,7 +24,7 @@
    - `NEXT_PUBLIC_FIREBASE_USE_EMULATORS=false`, `FIREBASE_USE_EMULATORS=false`
    - `DRIVE_ENABLED=false`, `DRIVE_MEDIA_ENABLED=false`
    - أبقِ `FIREBASE_ADMIN_ENABLED=false` و`NEXT_PUBLIC_FIREBASE_AUTH_ENABLED=false` حتى تُختبر هوية الخادم والقواعد.
-   - أبقِ `NEXT_PUBLIC_PRIVACY_POLICY_APPROVED=false` إلى اعتماد السياسة؛ ثم أضف بيانات `NEXT_PUBLIC_PRIVACY_CONTROLLER` و`NEXT_PUBLIC_PRIVACY_CONTACT` و`NEXT_PUBLIC_PRIVACY_RETENTION` المعتمدة.
+   - أبقِ `NEXT_PUBLIC_PRIVACY_POLICY_APPROVED=false` إلى اعتماد النص والإجراءات، ثم استخدم إصدار `NEXT_PUBLIC_PRIVACY_APPROVED_VERSION` المطابق وبوابة القبول المغلقة كما في دليل الإطلاق.
 8. اختبر بحسابين تملكهما (مدير وطالب) على الموقع نفسه: تأكيد البريد، طلب pending، دخول المدير، قبول الطالب، منح برنامج تجريبي، رفض عرض المحتوى لطالب غير مصرح، سحب البرنامج وتعليق الحساب، ومراجعة سجل التدقيق. تراجع عن التفعيل إذا فشل أي تحقق. لا تستخدم بيانات طلاب حقيقيين في التجربة.
 
 ## حدود التغيير البرمجي

@@ -354,3 +354,16 @@ test("current version without affirmative transfer consent does not grant access
   );
   await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
 });
+
+test("missing admission gate still permits withdrawal", async () => {
+  await seed("approved");
+  await env.withSecurityRulesDisabled(async (c) =>
+    deleteDoc(doc(c.firestore(), "system/admissions")),
+  );
+  const db = student();
+  await assertSucceeds(updateDoc(doc(db, "students/student-a"), {
+    consentWithdrawnAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
+});
