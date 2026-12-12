@@ -25,7 +25,7 @@ export function ConsentCheckbox({ disabled = false }: { disabled?: boolean }) {
       {!isPrivacyApproved() && (
         <p className="notice">
           التسجيل وتجديد الموافقة متوقفان إلى حين اعتماد السياسة واستكمال
-          التحقق من العمر وموافقة ولي الأمر.
+          التحقق من أهلية البالغين.
         </p>
       )}
     </div>
