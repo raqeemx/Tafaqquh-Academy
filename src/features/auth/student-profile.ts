@@ -14,6 +14,7 @@ export async function ensureStudentProfile(
   user: User,
   displayName: string,
   consent: boolean,
+  adultDeclared: boolean,
 ) {
   const name = displayName.trim();
   if (
@@ -21,6 +22,7 @@ export async function ensureStudentProfile(
     name.length > 100 ||
     !user.email ||
     !consent ||
+    adultDeclared !== true ||
     !isPrivacyApproved()
   )
     throw new Error("invalid-profile");
@@ -33,6 +35,7 @@ export async function ensureStudentProfile(
       email: user.email,
       displayName: name,
       status: "pending",
+      adultDeclared: true,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       consentVersion: PRIVACY_VERSION,

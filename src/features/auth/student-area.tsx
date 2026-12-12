@@ -19,7 +19,7 @@ import { PRIVACY_VERSION, isPrivacyApproved } from "@/lib/privacy/policy";
 import { ApprovedContent } from "./approved-content";
 import { authError } from "./errors";
 
-type Profile = { status: string; displayName: string; consentVersion: string };
+type Profile = { status: string; displayName: string; consentVersion: string; adultAgeReviewed: boolean };
 export function StudentArea() {
   const ready = isFirebaseConfigured();
   const [user, setUser] = useState<User | null>(null);
@@ -52,6 +52,7 @@ export function StudentArea() {
                 ? {
                     status: String(snapshot.data().status),
                     displayName: String(snapshot.data().displayName),
+                    adultAgeReviewed: snapshot.data().adultAgeReviewed === true && snapshot.data().adultDeclared === true,
                     consentVersion: String(
                       snapshot.data().consentVersion ?? "",
                     ),
@@ -95,8 +96,9 @@ export function StudentArea() {
     if (!user) return;
     const name = String(new FormData(event.currentTarget).get("name") ?? "");
     const consent = new FormData(event.currentTarget).get("consent") === "on";
+    const adultDeclared = new FormData(event.currentTarget).get("adultDeclared") === "on";
     void action(
-      () => ensureStudentProfile(user, name, consent),
+      () => ensureStudentProfile(user, name, consent, adultDeclared),
       "أُرسل طلبك للمراجعة.",
     );
   }
@@ -154,12 +156,22 @@ export function StudentArea() {
           </div>
         </div>
       )}
-      {profile === null ? (
+      {profile === null && !isPrivacyApproved() ? (
+        <div className="notice">
+          لا تُكمل بيانات طالب الآن. التسجيل متوقف إلى حين استكمال ضوابط
+          الخصوصية والتحقق من أهلية البالغين.{" "}
+          <Link href="/privacy">مسودة سياسة الخصوصية</Link>
+        </div>
+      ) : profile === null ? (
         <form className="login-form" onSubmit={complete}>
           <p>
             حسابك موجود، لكن طلب التسجيل لم يكتمل. أكمل الاسم لإعادة إرسال الطلب
             دون إنشاء حساب آخر.
           </p>
+          <label className="consent-check">
+            <input type="checkbox" name="adultDeclared" required disabled={busy} />
+            <span>أقر أنني أتممت 18 سنة ميلادية على الأقل.</span>
+          </label>
           <label htmlFor="name">الاسم الكامل</label>
           <input
             id="name"
@@ -225,7 +237,9 @@ export function StudentArea() {
         </form>
       )}
       {profile?.status === "approved" &&
+        profile.adultAgeReviewed &&
         profile.consentVersion === PRIVACY_VERSION &&
+        isPrivacyApproved() &&
         verified && (
           <>
             <Link className="button button-primary" href="/student/library">

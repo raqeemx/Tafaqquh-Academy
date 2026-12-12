@@ -5,6 +5,8 @@ export type StudentRow = {
   status: string;
   createdAt: string | null;
   consentVersion: string;
+  adultDeclared: boolean;
+  adultAgeReviewed: boolean;
   version: string;
 };
 export type Program = { id: string; title: string };

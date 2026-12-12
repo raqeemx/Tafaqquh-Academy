@@ -20,7 +20,7 @@ export async function libraryFlow({
     `students/${student.uid}/enrollments/program-local`,
   );
   await program.update({ progressEnabled: true });
-  await profile.update({ status: "approved" });
+  await profile.update({ status: "approved", adultDeclared: true, adultAgeReviewed: true });
   await enrollment.set({ active: true });
   await db.doc("catalog/" + lessonId).update({ published: true });
   const original = (await db.doc("catalog/" + lessonId).get()).data();

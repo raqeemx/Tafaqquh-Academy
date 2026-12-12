@@ -9,7 +9,7 @@ import {
   safeId,
 } from "@/lib/server/api";
 import { studentRow, version } from "@/lib/server/serialize";
-import { PRIVACY_VERSION } from "@/lib/privacy/policy";
+import { PRIVACY_VERSION, isPrivacyApproved } from "@/lib/privacy/policy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ uid: string }> };
@@ -65,6 +65,7 @@ export async function POST(request: Request, context: Context) {
             "programId",
             "expectedVersion",
             "requestId",
+            "adultAgeReviewed",
           ].includes(key),
       )
     )
@@ -81,6 +82,11 @@ export async function POST(request: Request, context: Context) {
       requestId.length < 16
     )
       throw new ApiError(400, "بيانات القرار غير صالحة.");
+    if (
+      (action === "approve" && body.adultAgeReviewed !== true) ||
+      (action !== "approve" && body.adultAgeReviewed !== undefined)
+    )
+      throw new ApiError(409, "يلزم تأكيد المسؤول لمراجعة بلوغ الطالب 18 عامًا عند القبول فقط.");
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
     if (
       (body.reason !== undefined && typeof body.reason !== "string") ||
@@ -95,6 +101,8 @@ export async function POST(request: Request, context: Context) {
     )
       throw new ApiError(400, "اختر برنامجًا صالحًا لهذا الإجراء.");
     if (action === "approve" || action === "enroll") {
+      if (!isPrivacyApproved())
+        throw new ApiError(409, "القبول ومنح الوصول متوقفان حتى استكمال متطلبات التسجيل والخصوصية.");
       const account = await auth.getUser(uid);
       if (!account.emailVerified || account.disabled)
         throw new ApiError(
@@ -104,7 +112,7 @@ export async function POST(request: Request, context: Context) {
     }
     const fingerprint = createHash("sha256")
       .update(
-        JSON.stringify({ uid, action, reason, programId, expectedVersion }),
+        JSON.stringify({ uid, action, reason, programId, expectedVersion, adultAgeReviewed: body.adultAgeReviewed === true }),
       )
       .digest("hex");
     const result = await db.runTransaction(async (tx) => {
@@ -150,6 +158,12 @@ export async function POST(request: Request, context: Context) {
           409,
           "يجب أن يؤكد الطالب موافقته على إصدار سياسة الخصوصية الحالي.",
         );
+      if (
+        ["approve", "enroll"].includes(action) &&
+        (student.data()?.adultDeclared !== true ||
+          (action === "enroll" && student.data()?.adultAgeReviewed !== true))
+      )
+        throw new ApiError(409, "لم تُستوفَ أهلية التسجيل للبالغين.");
       if (programId) {
         const program = await tx.get(db.doc(`programs/${programId}`));
         if (
@@ -168,6 +182,10 @@ export async function POST(request: Request, context: Context) {
               : from;
       tx.update(studentRef, {
         status: to,
+        ...(action === "approve" ? {
+          adultAgeReviewed: true,
+          adultAgeReviewedAt: FieldValue.serverTimestamp(),
+        } : {}),
         updatedAt: FieldValue.serverTimestamp(),
         reviewedAt: FieldValue.serverTimestamp(),
       });
@@ -193,6 +211,7 @@ export async function POST(request: Request, context: Context) {
         reason,
         programId,
         fingerprint,
+        ...(action === "approve" ? { adultAgeReviewed: true } : {}),
         at: FieldValue.serverTimestamp(),
       });
       return { replayed: false };

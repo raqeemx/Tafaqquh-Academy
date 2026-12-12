@@ -19,7 +19,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { academySignOut } from "@/lib/firebase/sign-out";
-import { PRIVACY_VERSION } from "@/lib/privacy/policy";
+import { PRIVACY_VERSION, isPrivacyApproved } from "@/lib/privacy/policy";
 import {
   actionLabels,
   statusLabels,
@@ -211,6 +211,7 @@ export function AdminDashboard({ user }: { user: User }) {
       reason,
       programId: programId || null,
       expectedVersion: detail.student.version,
+      ...(action === "approve" ? { adultAgeReviewed: true } : {}),
     };
     const fingerprint = JSON.stringify({ uid: detail.student.uid, ...body });
     if (operation.current?.fingerprint !== fingerprint)
@@ -244,7 +245,10 @@ export function AdminDashboard({ user }: { user: User }) {
     : [];
   const requiresProgram = ["enroll", "unenroll"].includes(action);
   const canApprove =
-    detail?.emailVerified &&
+    isPrivacyApproved() &&
+    detail?.student.adultDeclared &&
+    (action !== "enroll" || detail.student.adultAgeReviewed) &&
+    detail.emailVerified &&
     !detail.disabled &&
     detail.student.consentVersion === PRIVACY_VERSION;
   return (
@@ -570,6 +574,14 @@ export function AdminDashboard({ user }: { user: User }) {
                 <dt>تاريخ التسجيل</dt>
                 <dd>{date(detail.student.createdAt, timeZone)}</dd>
               </div>
+              <div>
+                <dt>إقرار بلوغ 18 عامًا</dt>
+                <dd>{detail.student.adultDeclared ? "مُقدّم" : "غير موجود"}</dd>
+              </div>
+              <div>
+                <dt>مراجعة الأهلية العمرية</dt>
+                <dd>{detail.student.adultAgeReviewed ? "راجعها مسؤول" : "لم تُراجع"}</dd>
+              </div>
             </dl>
             <p className="quiet">
               البرامج المتاحة للطالب:{" "}
@@ -635,8 +647,8 @@ export function AdminDashboard({ user }: { user: User }) {
             )}
             {!canApprove && ["approve", "enroll"].includes(action) && (
               <div className="notice">
-                لا يمكن القبول أو إتاحة برنامج قبل تأكيد البريد والموافقة
-                الحالية، وبقاء حساب الطالب فعّالًا.
+                لا يمكن القبول أو إتاحة برنامج قبل فتح التسجيل واستيفاء الأهلية
+                العمرية وتأكيد البريد والموافقة الحالية وفعالية الحساب.
               </div>
             )}
             <label htmlFor="admin-reason">سبب أو ملاحظة إدارية (اختياري)</label>
@@ -655,7 +667,9 @@ export function AdminDashboard({ user }: { user: User }) {
                 onChange={(e) => setConfirmed(e.target.checked)}
                 required
               />{" "}
-              أؤكد مراجعة الطلب وحفظ هذا القرار في سجل التدقيق.
+              {action === "approve"
+                ? "أؤكد أنني راجعت أهلية الطالب وتحققت من بلوغه 18 عامًا وفق الإجراء المعتمد، وأوافق على توثيق القرار في سجل التدقيق."
+                : "أؤكد مراجعة الطلب وحفظ هذا القرار في سجل التدقيق."}
             </label>
             <p role="status">{message}</p>
             <button

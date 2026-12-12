@@ -65,3 +65,15 @@ test("Firebase-enabled production cannot masquerade as local or preview", () => 
 test("production validator does not alter staging validation behavior", () => {
   assert.deepEqual(validateProduction({ APP_ENV: "staging", NEXT_PUBLIC_APP_ENV: "staging" }), []);
 });
+
+test("approved privacy metadata cannot open the legacy public registration path", () => {
+  const errors = validateProduction({
+    ...base,
+    ...web,
+    NEXT_PUBLIC_PRIVACY_POLICY_APPROVED: "true",
+    NEXT_PUBLIC_PRIVACY_CONTROLLER: "test-controller",
+    NEXT_PUBLIC_PRIVACY_CONTACT: "privacy@example.test",
+    NEXT_PUBLIC_PRIVACY_RETENTION: "test-retention",
+  });
+  assert.ok(errors.some((message) => message.includes("Live enrollment is on hold")));
+});

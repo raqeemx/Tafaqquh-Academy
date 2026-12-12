@@ -81,6 +81,7 @@ test(
     );
     const auth = getAuth(app);
     const db = getFirestore(app);
+    await db.doc("system/legacyEnrollmentTest").set({ enabled: true });
     let browser;
     const password = "Local-test-only-123!";
     async function signInToken(email) {
@@ -183,13 +184,15 @@ test(
       await page
         .getByRole("link", { name: "إنشاء حساب طالب", exact: true })
         .click();
+      await expect(page.getByLabel("الاسم الكامل")).toBeDisabled();
+      await page.getByLabel("أقر أنني أتممت 18 سنة ميلادية على الأقل.").check();
       await page.getByLabel("الاسم الكامل").fill("طالب اختبار محلي");
       await page.getByLabel("البريد الإلكتروني").fill(email);
       await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
       await page.getByLabel("تأكيد كلمة المرور").fill(password);
       await page.getByRole("button", { name: "إنشاء حساب طالب" }).click();
       await expect(page).toHaveURL(/register/); // native required consent prevents submission
-      await page.getByRole("checkbox").check();
+      await page.locator('input[name="consent"]').check();
       await page.getByRole("button", { name: "إنشاء حساب طالب" }).click();
       await expect(page).toHaveURL(/student/, { timeout: 30000 });
       await expect(
@@ -199,6 +202,8 @@ test(
       const profile = db.doc(`students/${student.uid}`);
       const data = (await profile.get()).data();
       assert.equal(data.status, "pending");
+      assert.equal(data.adultDeclared, true);
+      assert.notEqual(data.adultAgeReviewed, true);
       assert.equal(data.consentVersion, "2026-10-26.v1");
       assert.ok(data.consentedAt.toMillis() > 0);
       let studentToken = await signInToken(email);
@@ -282,6 +287,9 @@ test(
           .status,
         403,
       ); // approval != enrollment
+      const reviewed = (await profile.get()).data();
+      assert.equal(reviewed.adultAgeReviewed, true);
+      assert.ok(reviewed.adultAgeReviewedAt.toMillis() > 0);
       const adminToken = await signInToken("admin@example.test");
       assert.equal(
         (
@@ -386,10 +394,14 @@ test(
       ).json();
       const decision = {
         action: "approve",
+        adultAgeReviewed: true,
         expectedVersion: before.student.version,
         requestId: crypto.randomUUID(),
         reason: "",
       };
+      const { adultAgeReviewed: missingReview, ...withoutReview } = decision;
+      assert.equal(missingReview, true);
+      assert.equal((await api(`/api/admin/students/${student.uid}`, adminToken, withoutReview)).status, 409);
       assert.equal(
         (await api(`/api/admin/students/${student.uid}`, adminToken, decision))
           .status,
@@ -445,11 +457,28 @@ test(
         email: second.email,
         displayName: "طلب اختبار آخر",
         status: "pending",
+        adultDeclared: true,
         consentVersion: "2026-10-26.v1",
         consentedAt: FieldValue.serverTimestamp(),
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      // An administrator cannot approve a profile that lacks the applicant's age declaration.
+      await db.doc(`students/${second.uid}`).update({ adultDeclared: false });
+      const withoutAge = await (
+        await api(`/api/admin/students/${second.uid}`, adminToken)
+      ).json();
+      assert.equal(
+        (await api(`/api/admin/students/${second.uid}`, adminToken, {
+          action: "approve",
+          adultAgeReviewed: true,
+          expectedVersion: withoutAge.student.version,
+          requestId: crypto.randomUUID(),
+        })).status,
+        409,
+      );
+      assert.equal((await db.doc(`students/${second.uid}`).get()).data().status, "pending");
+      await db.doc(`students/${second.uid}`).update({ adultDeclared: true });
       const secondDetail = await (
         await api(`/api/admin/students/${second.uid}`, adminToken)
       ).json();
@@ -464,6 +493,7 @@ test(
         api(`/api/admin/students/${second.uid}`, adminToken, {
           ...secondDecision,
           action: "approve",
+          adultAgeReviewed: true,
           requestId: crypto.randomUUID(),
         }),
       ]);
@@ -494,7 +524,8 @@ test(
       await expect(
         page.getByRole("button", { name: "إكمال طلب التسجيل" }),
       ).toBeVisible();
-      await page.getByRole("checkbox").check();
+      await page.getByLabel("أقر أنني أتممت 18 سنة ميلادية على الأقل.").check();
+      await page.locator('input[name="consent"]').check();
       await page.getByRole("button", { name: "إكمال طلب التسجيل" }).click();
       await expect(
         page.getByRole("heading", { name: "طلبك قيد المراجعة" }),

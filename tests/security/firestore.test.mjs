@@ -31,7 +31,13 @@ before(async () => {
   });
 });
 after(async () => env?.cleanup());
-beforeEach(async () => env.clearFirestore());
+beforeEach(async () => {
+  await env.clearFirestore();
+  // Existing legacy flows are exercised only with an explicit local fixture.
+  await env.withSecurityRulesDisabled(async (context) =>
+    setDoc(doc(context.firestore(), "system/legacyEnrollmentTest"), { enabled: true }),
+  );
+});
 const student = (uid = "student-a", verified = true) =>
   env
     .authenticatedContext(uid, {
@@ -44,6 +50,8 @@ const profile = (uid = "student-a", status = "pending") => ({
   email: `${uid}@example.test`,
   displayName: "طالب اختبار محلي",
   status,
+  adultDeclared: true,
+  ...(status === "approved" ? { adultAgeReviewed: true } : {}),
   createdAt: serverTimestamp(),
   updatedAt: serverTimestamp(),
   consentVersion: "2026-10-26.v1",
@@ -80,6 +88,31 @@ test("anonymous access is denied everywhere", async () => {
   await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
   await assertFails(setDoc(doc(db, "students/student-a"), profile()));
 });
+test("missing or closed enrollment control rejects direct student writes and protected reads", async () => {
+  await seed("approved");
+  const db = student();
+  const other = student("student-b");
+  const marker = "system/legacyEnrollmentTest";
+  await env.withSecurityRulesDisabled(async (context) =>
+    deleteDoc(doc(context.firestore(), marker)),
+  );
+  await assertFails(setDoc(doc(db, marker), { enabled: true }));
+  await assertFails(getDoc(doc(db, marker)));
+  await assertFails(setDoc(doc(other, "students/student-b"), profile("student-b")));
+  await assertFails(updateDoc(doc(db, "students/student-a"), {
+    consentVersion: "2026-10-26.v1",
+    consentedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
+  await env.withSecurityRulesDisabled(async (context) =>
+    setDoc(doc(context.firestore(), marker), { enabled: false }),
+  );
+  await assertFails(setDoc(doc(other, "students/student-b"), profile("student-b")));
+  await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
+  // Reading one's own existing request remains possible.
+  await assertSucceeds(getDoc(doc(db, "students/student-a")));
+});
 test("student creates only own pending application and reads it", async () => {
   const db = student();
   await assertSucceeds(setDoc(doc(db, "students/student-a"), profile()));
@@ -92,6 +125,8 @@ test("forged status, identity, email, role and timestamps are denied", async () 
   const ref = doc(db, "students/student-a");
   for (const changes of [
     { status: "approved" },
+    { adultDeclared: false },
+    { adultAgeReviewed: true },
     { uid: "student-b" },
     { email: "other@example.test" },
     { role: "admin" },
@@ -102,6 +137,9 @@ test("forged status, identity, email, role and timestamps are denied", async () 
   ]) {
     await assertFails(setDoc(ref, { ...profile(), ...changes }));
   }
+  const withoutAge = profile();
+  delete withoutAge.adultDeclared;
+  await assertFails(setDoc(ref, withoutAge));
   await assertFails(
     setDoc(doc(db, "students/student-b"), profile("student-b")),
   );
@@ -109,6 +147,7 @@ test("forged status, identity, email, role and timestamps are denied", async () 
 test("client cannot approve, change or delete an application even with forged admin claim", async () => {
   await seed();
   const db = student();
+  await assertFails(updateDoc(doc(db, "students/student-a"), { adultAgeReviewed: true }));
   await assertFails(
     updateDoc(doc(db, "students/student-a"), { status: "approved" }),
   );
@@ -261,4 +300,14 @@ test("administrator registry, private reasons and audit cannot be read or writte
     await assertFails(setDoc(doc(db, path), { active: true, role: "admin" }));
     await assertFails(getDoc(doc(db, path)));
   }
+});
+
+test("adult declaration alone does not permit protected access", async () => {
+  await seed("approved");
+  const db = student();
+  await env.withSecurityRulesDisabled(async (c) =>
+    updateDoc(doc(c.firestore(), "students/student-a"), { adultAgeReviewed: false }),
+  );
+  await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
+  await assertFails(updateDoc(doc(db, "students/student-a"), { adultAgeReviewed: true }));
 });
