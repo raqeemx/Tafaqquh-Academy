@@ -18,6 +18,8 @@ export async function programAccess(
   );
   if (
     profile.data()?.status !== "approved" ||
+    profile.data()?.adultDeclared !== true ||
+    profile.data()?.adultAgeReviewed !== true ||
     profile.data()?.consentVersion !== PRIVACY_VERSION ||
     program.data()?.published !== true ||
     enrollment.data()?.active !== true
