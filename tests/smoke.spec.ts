@@ -106,7 +106,9 @@ test("registration is adults-only and collects no credentials before launch", as
   await expect(page.getByRole("button", { name: "إنشاء حساب طالب" })).toBeDisabled();
   await page.goto("/privacy");
   await expect(page.getByText("جمعية أنصار السنة المحمدية بدمرو", { exact: true })).toBeVisible();
-  await expect(page.getByText("tafaqquh-academy@proton.me", { exact: true })).toBeVisible();
+  const privacyContact = page.getByRole("link", { name: "tafaqquh-academy@proton.me", exact: true });
+  await expect(privacyContact).toBeVisible();
+  await expect(privacyContact).toHaveAttribute("href", "mailto:tafaqquh-academy@proton.me");
   await expect(page.getByText("برلين، ألمانيا", { exact: false })).toBeVisible();
   await expect(page.getByText("90 يومًا", { exact: false })).toBeVisible();
 });

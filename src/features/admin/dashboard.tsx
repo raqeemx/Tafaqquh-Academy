@@ -250,7 +250,9 @@ export function AdminDashboard({ user }: { user: User }) {
     (action !== "enroll" || detail.student.adultAgeReviewed) &&
     detail.emailVerified &&
     !detail.disabled &&
-    detail.student.consentVersion === PRIVACY_VERSION;
+    detail.student.consentVersion === PRIVACY_VERSION &&
+    detail.student.transferConsented &&
+    !detail.student.consentWithdrawn;
   return (
     <div className="container admin-shell">
       <AdminNavigation />
@@ -565,9 +567,11 @@ export function AdminDashboard({ user }: { user: User }) {
               <div>
                 <dt>موافقة الخصوصية</dt>
                 <dd>
-                  {detail.student.consentVersion === PRIVACY_VERSION
-                    ? "الإصدار الحالي"
-                    : "تحتاج تحديثًا"}
+                  {detail.student.consentWithdrawn
+                    ? "مسحوبة — لا يُتاح التعليم"
+                    : detail.student.consentVersion === PRIVACY_VERSION && detail.student.transferConsented
+                      ? "الإصدار الحالي، ونقل البيانات مؤكد"
+                      : "تحتاج تحديثًا"}
                 </dd>
               </div>
               <div>

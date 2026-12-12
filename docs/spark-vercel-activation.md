@@ -4,6 +4,8 @@
 
 تتطلب إرشادات Google لإعداد Workload Identity Federation التحقق من تفعيل الفوترة. لذلك يدعم التطبيق بديلًا صريحًا هو Firebase Admin SDK باستخدام حساب خدمة محدود الصلاحيات. هذا البديل يستخدم مفتاحًا طويل العمر، وهو أكثر عرضة لخطر التسريب من OIDC. لا يُنشأ المفتاح إلا بموافقة مالك المشروع، وإذا حظرته سياسة المؤسسة أو اشترطت Google الفوترة فلا تتجاوز الحظر. لا تمنح Owner أو Editor أو Firebase Admin أو تستخدم حساب firebase-adminsdk الافتراضي واسع الصلاحيات.
 
+> لتفعيل التسجيل الذاتي للبالغين، راجع أولًا [دليل الإطلاق والخصوصية](privacy-guardian-launch.md). يبقى نشر القواعد وفتح بوابة القبول واعتماد الإصدار خطوات مستقلة.
+
 ## المرحلة 1 — إعداد Firebase قبل فتح التسجيل
 
 - افتح [Authentication](https://console.firebase.google.com/project/tafaqquh-academy/authentication)، وتحقق من Email/Password ومن Authorized domains، وراجع سياسة كلمات المرور وتحقق البريد وإعادة التعيين وحدود إساءة الاستخدام.

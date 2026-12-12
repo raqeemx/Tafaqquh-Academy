@@ -84,3 +84,16 @@ test("there is no silent fallback from federation to a long-lived key", () => {
     ...env, FIREBASE_ADMIN_AUTH_MODE: "federation",
   }), /^Error: firebase\/invalid-admin-credential-mode$/);
 });
+
+test("production self-registration accepts exact version approval with both Auth and Admin", () => {
+  assert.deepEqual(validateCloudBuild({
+    ...env,
+    NEXT_PUBLIC_PRIVACY_POLICY_APPROVED: "true",
+    NEXT_PUBLIC_PRIVACY_APPROVED_VERSION: "2026-12-12.adults-v1",
+  }), []);
+  assert.notDeepEqual(validateCloudBuild({
+    ...env,
+    NEXT_PUBLIC_PRIVACY_POLICY_APPROVED: "true",
+    NEXT_PUBLIC_PRIVACY_APPROVED_VERSION: "old",
+  }), []);
+});

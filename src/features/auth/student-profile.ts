@@ -15,6 +15,7 @@ export async function ensureStudentProfile(
   displayName: string,
   consent: boolean,
   adultDeclared: boolean,
+  transferConsent: boolean,
 ) {
   const name = displayName.trim();
   if (
@@ -23,6 +24,7 @@ export async function ensureStudentProfile(
     !user.email ||
     !consent ||
     adultDeclared !== true ||
+    transferConsent !== true ||
     !isPrivacyApproved()
   )
     throw new Error("invalid-profile");
@@ -39,16 +41,27 @@ export async function ensureStudentProfile(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       consentVersion: PRIVACY_VERSION,
+      transferConsented: true,
       consentedAt: serverTimestamp(),
     });
   });
 }
 
-export async function renewConsent(user: User, consent: boolean) {
-  if (!consent || !isPrivacyApproved()) throw new Error("consent-required");
+export async function renewConsent(user: User, consent: boolean, transferConsent: boolean) {
+  if (!consent || !transferConsent || !isPrivacyApproved()) throw new Error("consent-required");
   await updateDoc(doc(getFirebaseServices().db, "students", user.uid), {
     consentVersion: PRIVACY_VERSION,
+    transferConsented: true,
     consentedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function withdrawConsent(user: User) {
+  // Keep the withdrawal marker and prior consent evidence for review/retention.
+  // This does not delete the Auth account or any other document.
+  await updateDoc(doc(getFirebaseServices().db, "students", user.uid), {
+    consentWithdrawnAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
 }
