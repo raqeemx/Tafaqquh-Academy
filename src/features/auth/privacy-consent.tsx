@@ -24,8 +24,8 @@ export function ConsentCheckbox({ disabled = false }: { disabled?: boolean }) {
       </p>
       {!isPrivacyApproved() && (
         <p className="notice">
-          نص السياسة قيد مراجعة الإدارة. إنشاء الطلبات الجديدة متوقف حتى
-          اعتماده.
+          التسجيل وتجديد الموافقة متوقفان إلى حين اعتماد السياسة واستكمال
+          التحقق من العمر وموافقة ولي الأمر.
         </p>
       )}
     </div>
