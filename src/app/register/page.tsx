@@ -22,21 +22,17 @@ export default function Register() {
         ) : (
           <>
             <div className="notice" role="status">
-              التسجيل غير متاح حاليًا. لا تُرسل بياناتك أو بيانات طفلك.
-              نستكمل إجراءات الخصوصية والتحقق من العمر وموافقة ولي الأمر.
+              التسجيل غير متاح حاليًا. لا تُرسل بياناتك. نستكمل إجراءات
+              الخصوصية والتحقق من أهلية البالغين.
             </div>
-            <section aria-label="مسارات التسجيل المرتقبة" className="steps">
+            <section aria-label="شروط التسجيل" className="steps">
               <article>
                 <h2>18 سنة فأكثر</h2>
-                <p>مسار التسجيل الشخصي بعد اعتماد الآلية والتحقق المناسب من العمر.</p>
-              </article>
-              <article>
-                <h2>من 15 إلى أقل من 18 سنة</h2>
-                <p>مسار يتضمن تقديم موافقة ولي الأمر والتحقق منها.</p>
-              </article>
-              <article>
-                <h2>أقل من 15 سنة</h2>
-                <p>يتولى ولي الأمر تقديم الموافقة قبل جمع بيانات الطفل.</p>
+                <p>
+                  التسجيل للبالغين فقط. يلزم إقرار السن والتحقق من الأهلية
+                  العمرية وتأكيد البريد ومراجعة الإدارة. لا يُقبل من هم دون
+                  18 عامًا.
+                </p>
               </article>
             </section>
             <button className="button button-primary" type="button" disabled>
@@ -48,7 +44,7 @@ export default function Register() {
               <a href={"mailto:" + privacyDetails.contact} dir="ltr">
                 {privacyDetails.contact}
               </a>
-              . لا ترسل بيانات طفل أو وثائق هوية عبر البريد العام.
+              . لا ترسل وثائق هوية أو بيانات شخصية عبر البريد العام.
             </p>
             <Link href="/login">لديك حساب؟ سجّل الدخول</Link>
           </>
