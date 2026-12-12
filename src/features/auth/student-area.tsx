@@ -154,7 +154,13 @@ export function StudentArea() {
           </div>
         </div>
       )}
-      {profile === null ? (
+      {profile === null && !isPrivacyApproved() ? (
+        <div className="notice">
+          لا تُكمل بيانات طالب الآن. التسجيل متوقف إلى حين استكمال ضوابط
+          الخصوصية والتحقق من العمر وموافقة ولي الأمر.{" "}
+          <Link href="/privacy">مسودة سياسة الخصوصية</Link>
+        </div>
+      ) : profile === null ? (
         <form className="login-form" onSubmit={complete}>
           <p>
             حسابك موجود، لكن طلب التسجيل لم يكتمل. أكمل الاسم لإعادة إرسال الطلب
@@ -226,6 +232,7 @@ export function StudentArea() {
       )}
       {profile?.status === "approved" &&
         profile.consentVersion === PRIVACY_VERSION &&
+        isPrivacyApproved() &&
         verified && (
           <>
             <Link className="button button-primary" href="/student/library">
