@@ -96,3 +96,17 @@ test("unknown routes show an Arabic not-found page", async ({ page }) => {
     page.getByRole("heading", { name: "هذه الصفحة غير موجودة." }),
   ).toBeVisible();
 });
+
+test("registration remains informational and collects no child or adult credentials", async ({ page }) => {
+  await page.goto("/register");
+  await expect(page.getByRole("heading", { name: "18 سنة فأكثر", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "من 15 إلى أقل من 18 سنة", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "أقل من 15 سنة", exact: true })).toBeVisible();
+  await expect(page.locator("input")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "إنشاء حساب طالب" })).toBeDisabled();
+  await page.goto("/privacy");
+  await expect(page.getByText("جمعية أنصار السنة المحمدية بدمرو", { exact: true })).toBeVisible();
+  await expect(page.getByText("tafaqquh-academy@proton.me", { exact: true })).toBeVisible();
+  await expect(page.getByText("برلين، ألمانيا", { exact: false })).toBeVisible();
+  await expect(page.getByText("90 يومًا", { exact: false })).toBeVisible();
+});
