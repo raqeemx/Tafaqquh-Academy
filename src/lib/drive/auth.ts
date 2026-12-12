@@ -1,11 +1,22 @@
 import "server-only";
 import { GoogleAuth, OAuth2Client } from "google-auth-library";
 import { driveAuthConfig } from "./auth-config";
+import { isProductionDriveContext, productionDriveConfig } from "./production-config.mjs";
+import { createDriveMetadataClient } from "./production-auth.mjs";
 import { ApiError } from "@/lib/server/api";
 let oauth: OAuth2Client | undefined;
+let metadataClient: ReturnType<typeof createDriveMetadataClient> | undefined;
 const adc = new Map<string, GoogleAuth>();
 export async function driveAccessToken(media: boolean) {
   try {
+    if (isProductionDriveContext(process.env)) {
+      if (media) throw new Error("Production media is not enabled by this release");
+      productionDriveConfig(process.env);
+      metadataClient ??= createDriveMetadataClient(process.env);
+      const result = await metadataClient.getAccessToken();
+      if (!result.token) throw new Error("No metadata token");
+      return result.token;
+    }
     const config = driveAuthConfig();
     if (config.mode === "oauth") {
       if (!oauth) {
