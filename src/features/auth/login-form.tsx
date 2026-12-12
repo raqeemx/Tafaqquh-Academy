@@ -35,9 +35,11 @@ export function LoginForm({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
+  const [adult, setAdult] = useState(false);
+  const fieldsReady = ready && (!register || adult);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready || busy) return;
+    if (!fieldsReady || busy) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password") ?? "");
     const name = String(data.get("displayName") ?? "").trim();
@@ -45,10 +47,11 @@ export function LoginForm({
       register &&
       (password !== data.get("confirmation") ||
         name.length < 2 ||
+        data.get("adultDeclared") !== "on" ||
         data.get("consent") !== "on")
     ) {
       setMessage(
-        "تحقق من الاسم وتطابق كلمتي المرور والموافقة على سياسة الخصوصية.",
+        "يلزم بلوغ 18 عامًا والتحقق من الاسم وتطابق كلمتي المرور والموافقة على الخصوصية.",
       );
       return;
     }
@@ -66,7 +69,7 @@ export function LoginForm({
         // Auth and Firestore are not atomic. The student page can recover a missing profile.
         try {
           await updateProfile(user, { displayName: name });
-          await ensureStudentProfile(user, name, true);
+          await ensureStudentProfile(user, name, true, data.get("adultDeclared") === "on");
           await sendEmailVerification(user);
         } catch {
           router.replace("/student?complete=1");
@@ -114,6 +117,18 @@ export function LoginForm({
       )}
       {register && (
         <>
+          <label className="consent-check">
+            <input
+              type="checkbox"
+              name="adultDeclared"
+              checked={adult}
+              onChange={(event) => setAdult(event.target.checked)}
+              required
+              disabled={!ready || busy}
+            />
+            <span>أقر أنني أتممت 18 سنة ميلادية على الأقل.</span>
+          </label>
+          <p className="quiet">التسجيل للبالغين فقط، وتراجع الإدارة أهليتك العمرية قبل القبول.</p>
           <label htmlFor="displayName">الاسم الكامل</label>
           <input
             id="displayName"
@@ -122,7 +137,7 @@ export function LoginForm({
             minLength={2}
             maxLength={100}
             required
-            disabled={!ready || busy}
+            disabled={!fieldsReady || busy}
           />
         </>
       )}
@@ -137,7 +152,7 @@ export function LoginForm({
         onChange={(event) => setEmail(event.target.value)}
         placeholder="name@example.com"
         required
-        disabled={!ready || busy}
+        disabled={!fieldsReady || busy}
       />
       <label htmlFor="password">كلمة المرور</label>
       <div className="password-wrap">
@@ -149,7 +164,7 @@ export function LoginForm({
           autoComplete={register ? "new-password" : "current-password"}
           minLength={register ? 8 : undefined}
           required
-          disabled={!ready || busy}
+          disabled={!fieldsReady || busy}
         />
         <button
           type="button"
@@ -171,19 +186,19 @@ export function LoginForm({
             autoComplete="new-password"
             minLength={8}
             required
-            disabled={!ready || busy}
+            disabled={!fieldsReady || busy}
           />
           <p className="quiet">
             ثمانية أحرف على الأقل. إنشاء الحساب لا يعني قبول التسجيل؛ يلزم تأكيد
             البريد وموافقة الإدارة.
           </p>
-          <ConsentCheckbox disabled={!ready || busy} />
+          <ConsentCheckbox disabled={!fieldsReady || busy} />
         </>
       )}
       <button
         className="button button-primary"
         type="submit"
-        disabled={!ready || busy}
+        disabled={!fieldsReady || busy}
       >
         {busy ? "جارٍ الإرسال…" : register ? "إنشاء حساب طالب" : "تسجيل الدخول"}
         <ArrowLeft size={18} />
@@ -196,7 +211,7 @@ export function LoginForm({
           className="text-link"
           type="button"
           onClick={resetPassword}
-          disabled={!ready || busy}
+          disabled={!fieldsReady || busy}
         >
           نسيت كلمة المرور؟
         </button>
