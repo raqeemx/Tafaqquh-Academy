@@ -81,6 +81,7 @@ test(
     );
     const auth = getAuth(app);
     const db = getFirestore(app);
+    await db.doc("system/legacyEnrollmentTest").set({ enabled: true });
     let browser;
     const password = "Local-test-only-123!";
     async function signInToken(email) {
