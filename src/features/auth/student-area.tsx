@@ -13,13 +13,13 @@ import {
   getFirebaseServices,
   isFirebaseConfigured,
 } from "@/lib/firebase/client";
-import { ensureStudentProfile, renewConsent } from "./student-profile";
+import { ensureStudentProfile, renewConsent, withdrawConsent } from "./student-profile";
 import { ConsentCheckbox } from "./privacy-consent";
 import { PRIVACY_VERSION, isPrivacyApproved } from "@/lib/privacy/policy";
 import { ApprovedContent } from "./approved-content";
 import { authError } from "./errors";
 
-type Profile = { status: string; displayName: string; consentVersion: string; adultAgeReviewed: boolean };
+type Profile = { status: string; displayName: string; consentVersion: string; adultAgeReviewed: boolean; transferConsented: boolean; withdrawn: boolean };
 export function StudentArea() {
   const ready = isFirebaseConfigured();
   const [user, setUser] = useState<User | null>(null);
@@ -53,6 +53,8 @@ export function StudentArea() {
                     status: String(snapshot.data().status),
                     displayName: String(snapshot.data().displayName),
                     adultAgeReviewed: snapshot.data().adultAgeReviewed === true && snapshot.data().adultDeclared === true,
+                    transferConsented: snapshot.data().transferConsented === true,
+                    withdrawn: Object.prototype.hasOwnProperty.call(snapshot.data(), "consentWithdrawnAt"),
                     consentVersion: String(
                       snapshot.data().consentVersion ?? "",
                     ),
@@ -97,8 +99,9 @@ export function StudentArea() {
     const name = String(new FormData(event.currentTarget).get("name") ?? "");
     const consent = new FormData(event.currentTarget).get("consent") === "on";
     const adultDeclared = new FormData(event.currentTarget).get("adultDeclared") === "on";
+    const transferConsent = new FormData(event.currentTarget).get("transferConsent") === "on";
     void action(
-      () => ensureStudentProfile(user, name, consent, adultDeclared),
+      () => ensureStudentProfile(user, name, consent, adultDeclared, transferConsent),
       "أُرسل طلبك للمراجعة.",
     );
   }
@@ -213,15 +216,16 @@ export function StudentArea() {
           </div>
         )
       )}
-      {profile && profile.consentVersion !== PRIVACY_VERSION && (
+      {profile && !profile.withdrawn && (profile.consentVersion !== PRIVACY_VERSION || !profile.transferConsented) && (
         <form
           className="login-form"
           onSubmit={(event) => {
             event.preventDefault();
             const agreed =
               new FormData(event.currentTarget).get("consent") === "on";
+            const transferConsent = new FormData(event.currentTarget).get("transferConsent") === "on";
             void action(
-              () => renewConsent(user, agreed),
+              () => renewConsent(user, agreed, transferConsent),
               "حُفظت موافقتك على الإصدار الحالي.",
             );
           }}
@@ -238,6 +242,8 @@ export function StudentArea() {
       )}
       {profile?.status === "approved" &&
         profile.adultAgeReviewed &&
+        !profile.withdrawn &&
+        profile.transferConsented &&
         profile.consentVersion === PRIVACY_VERSION &&
         isPrivacyApproved() &&
         verified && (
@@ -248,6 +254,30 @@ export function StudentArea() {
             <ApprovedContent user={user} />
           </>
         )}
+      {profile?.withdrawn ? (
+        <div className="notice" role="status">
+          سُحبت موافقتك وأُوقف الوصول التعليمي. تواصل مع إدارة الأكاديمية
+          عبر البريد الرسمي لطلب حذف البيانات أو الاستفسار عن الاحتفاظ بها.
+        </div>
+      ) : profile ? (
+        <section className="notice">
+          <h2>إدارة موافقتك وبياناتك</h2>
+          <p>سحب الموافقة يوقف الوصول التعليمي ولا يحذف الحساب تلقائيًا.</p>
+          <button
+            type="button"
+            className="button button-outline"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm("هل تريد سحب الموافقة وإيقاف الوصول التعليمي؟")) {
+                void action(() => withdrawConsent(user), "سُحبت الموافقة. يمكنك طلب حذف البيانات.");
+              }
+            }}
+          >
+            سحب الموافقة
+          </button>
+          {" "}<Link href="/privacy">حقوق الخصوصية والتواصل</Link>
+        </section>
+      ) : null}
       <button
         className="button button-outline"
         disabled={busy}

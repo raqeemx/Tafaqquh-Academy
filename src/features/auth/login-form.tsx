@@ -48,10 +48,11 @@ export function LoginForm({
       (password !== data.get("confirmation") ||
         name.length < 2 ||
         data.get("adultDeclared") !== "on" ||
-        data.get("consent") !== "on")
+        data.get("consent") !== "on" ||
+        data.get("transferConsent") !== "on")
     ) {
       setMessage(
-        "يلزم بلوغ 18 عامًا والتحقق من الاسم وتطابق كلمتي المرور والموافقة على الخصوصية.",
+        "يلزم بلوغ 18 عامًا والتحقق من الاسم وتطابق كلمتي المرور والموافقة على الخصوصية ونقل البيانات.",
       );
       return;
     }
@@ -69,7 +70,7 @@ export function LoginForm({
         // Auth and Firestore are not atomic. The student page can recover a missing profile.
         try {
           await updateProfile(user, { displayName: name });
-          await ensureStudentProfile(user, name, true, data.get("adultDeclared") === "on");
+          await ensureStudentProfile(user, name, true, data.get("adultDeclared") === "on", data.get("transferConsent") === "on");
           await sendEmailVerification(user);
         } catch {
           router.replace("/student?complete=1");
