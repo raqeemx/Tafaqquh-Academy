@@ -1,7 +1,7 @@
 // The legacy consent version remains valid only for isolated emulator tests.
 // Do not migrate existing records to the draft version without fresh consent.
 export const PRIVACY_VERSION = "2026-10-26.v1";
-export const PRIVACY_DRAFT_VERSION = "2026-12-12.draft-v2";
+export const PRIVACY_DRAFT_VERSION = "2026-12-12.adults-draft-v3";
 
 const isolatedLegacyTest =
   process.env.NEXT_PUBLIC_APP_ENV === "local" &&
@@ -23,7 +23,7 @@ export const privacyDetails = isolatedLegacyTest
 
 // An environment flag must never turn the legacy self-signup flow into live
 // registration. A separate reviewed implementation is required for age
-// verification, guardian consent, lawful transfers and withdrawal.
+// verification for adults, lawful transfers and withdrawal.
 export function isPrivacyApproved() {
   return (
     isolatedLegacyTest &&
