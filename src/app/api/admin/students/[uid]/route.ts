@@ -9,7 +9,7 @@ import {
   safeId,
 } from "@/lib/server/api";
 import { studentRow, version } from "@/lib/server/serialize";
-import { PRIVACY_VERSION } from "@/lib/privacy/policy";
+import { PRIVACY_VERSION, isPrivacyApproved } from "@/lib/privacy/policy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ uid: string }> };
@@ -95,6 +95,8 @@ export async function POST(request: Request, context: Context) {
     )
       throw new ApiError(400, "اختر برنامجًا صالحًا لهذا الإجراء.");
     if (action === "approve" || action === "enroll") {
+      if (!isPrivacyApproved())
+        throw new ApiError(409, "القبول ومنح الوصول متوقفان حتى استكمال متطلبات التسجيل والخصوصية.");
       const account = await auth.getUser(uid);
       if (!account.emailVerified || account.disabled)
         throw new ApiError(
