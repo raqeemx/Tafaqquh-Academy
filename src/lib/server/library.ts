@@ -2,12 +2,14 @@ import "server-only";
 import type { Firestore, DocumentSnapshot } from "firebase-admin/firestore";
 import { ApiError, safeId } from "./api";
 import { parents, type Kind } from "@/lib/catalog/model";
-import { PRIVACY_VERSION } from "@/lib/privacy/policy";
+import { PRIVACY_VERSION, isPrivacyApproved } from "@/lib/privacy/policy";
 export async function programAccess(
   db: Firestore,
   uid: string,
   programId: string,
 ) {
+  if (!isPrivacyApproved())
+    throw new ApiError(403, "الوصول التعليمي متوقف حتى استكمال متطلبات التسجيل والخصوصية.");
   if (!safeId(programId)) throw new ApiError(400, "برنامج غير صالح.");
   const [profile, program, enrollment] = await db.getAll(
     db.doc(`students/${uid}`),
