@@ -58,6 +58,7 @@ test(
           FIREBASE_ADMIN_ENABLED: "true",
           FIREBASE_USE_EMULATORS: "true",
           NEXT_PUBLIC_PRIVACY_POLICY_APPROVED: "true",
+          NEXT_PUBLIC_PRIVACY_APPROVED_VERSION: "2026-12-12.adults-v1",
           NEXT_PUBLIC_PRIVACY_CONTROLLER: "جهة اختبار محلية",
           NEXT_PUBLIC_PRIVACY_CONTACT: "privacy@example.test",
           NEXT_PUBLIC_PRIVACY_RETENTION:
@@ -81,7 +82,8 @@ test(
     );
     const auth = getAuth(app);
     const db = getFirestore(app);
-    await db.doc("system/legacyEnrollmentTest").set({ enabled: true });
+    const admissionGate = db.doc("system/admissions");
+    await admissionGate.set({ open: true, policyVersion: "2026-12-12.adults-v1" });
     let browser;
     const password = "Local-test-only-123!";
     async function signInToken(email) {
@@ -194,6 +196,10 @@ test(
       await expect(page).toHaveURL(/register/); // native required consent prevents submission
       await page.locator('input[name="consent"]').check();
       await page.getByRole("button", { name: "إنشاء حساب طالب" }).click();
+      await expect(page).toHaveURL(/register/); // transfer consent is separate and required
+      await assert.rejects(auth.getUserByEmail(email), { code: "auth/user-not-found" });
+      await page.locator('input[name="transferConsent"]').check();
+      await page.getByRole("button", { name: "إنشاء حساب طالب" }).click();
       await expect(page).toHaveURL(/student/, { timeout: 30000 });
       await expect(
         page.getByRole("heading", { name: "طلبك قيد المراجعة" }),
@@ -203,8 +209,9 @@ test(
       const data = (await profile.get()).data();
       assert.equal(data.status, "pending");
       assert.equal(data.adultDeclared, true);
+      assert.equal(data.transferConsented, true);
       assert.notEqual(data.adultAgeReviewed, true);
-      assert.equal(data.consentVersion, "2026-10-26.v1");
+      assert.equal(data.consentVersion, "2026-12-12.adults-v1");
       assert.ok(data.consentedAt.toMillis() > 0);
       let studentToken = await signInToken(email);
       assert.equal(
@@ -334,6 +341,15 @@ test(
         (await api("/api/student/content?programId=beta", studentToken)).status,
         403,
       );
+      await admissionGate.update({ open: false });
+      assert.equal((await api("/api/student/content?programId=alpha", studentToken)).status, 403);
+      const closedDetail = await (await api(`/api/admin/students/${student.uid}`, adminToken)).json();
+      assert.equal((await api(`/api/admin/students/${student.uid}`, adminToken, {
+        action: "enroll", programId: "beta", expectedVersion: closedDetail.student.version,
+        requestId: crypto.randomUUID(),
+      })).status, 409);
+      await admissionGate.update({ open: true });
+      assert.equal((await api("/api/student/content?programId=alpha", studentToken)).status, 200);
       await screenshot("student-program.png", page);
       // Revoking a single enrollment clears the visible content and denies subsequent HTTP reads.
       await findStudent("approved");
@@ -458,7 +474,8 @@ test(
         displayName: "طلب اختبار آخر",
         status: "pending",
         adultDeclared: true,
-        consentVersion: "2026-10-26.v1",
+        transferConsented: true,
+        consentVersion: "2026-12-12.adults-v1",
         consentedAt: FieldValue.serverTimestamp(),
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
@@ -526,6 +543,7 @@ test(
       ).toBeVisible();
       await page.getByLabel("أقر أنني أتممت 18 سنة ميلادية على الأقل.").check();
       await page.locator('input[name="consent"]').check();
+      await page.locator('input[name="transferConsent"]').check();
       await page.getByRole("button", { name: "إكمال طلب التسجيل" }).click();
       await expect(
         page.getByRole("heading", { name: "طلبك قيد المراجعة" }),
@@ -567,6 +585,9 @@ test(
         db,
         origin,
       });
+      // Withdrawal must deny server-side reads even with the existing valid token.
+      await profile.update({ consentWithdrawnAt: FieldValue.serverTimestamp() });
+      assert.equal((await api("/api/student/programs", await signInToken(email))).status, 403);
     } catch (error) {
       console.error(logs.slice(-7000));
       throw error;

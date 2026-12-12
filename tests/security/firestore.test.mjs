@@ -33,9 +33,9 @@ before(async () => {
 after(async () => env?.cleanup());
 beforeEach(async () => {
   await env.clearFirestore();
-  // Existing legacy flows are exercised only with an explicit local fixture.
+  // Use the same default-closed enrollment gate in the isolated test project.
   await env.withSecurityRulesDisabled(async (context) =>
-    setDoc(doc(context.firestore(), "system/legacyEnrollmentTest"), { enabled: true }),
+    setDoc(doc(context.firestore(), "system/admissions"), { open: true, policyVersion: "2026-12-12.adults-v1" }),
   );
 });
 const student = (uid = "student-a", verified = true) =>
@@ -54,7 +54,8 @@ const profile = (uid = "student-a", status = "pending") => ({
   ...(status === "approved" ? { adultAgeReviewed: true } : {}),
   createdAt: serverTimestamp(),
   updatedAt: serverTimestamp(),
-  consentVersion: "2026-10-26.v1",
+  consentVersion: "2026-12-12.adults-v1",
+  transferConsented: true,
   consentedAt: serverTimestamp(),
 });
 async function seed(status = "pending") {
@@ -92,21 +93,21 @@ test("missing or closed enrollment control rejects direct student writes and pro
   await seed("approved");
   const db = student();
   const other = student("student-b");
-  const marker = "system/legacyEnrollmentTest";
+  const marker = "system/admissions";
   await env.withSecurityRulesDisabled(async (context) =>
     deleteDoc(doc(context.firestore(), marker)),
   );
-  await assertFails(setDoc(doc(db, marker), { enabled: true }));
+  await assertFails(setDoc(doc(db, marker), { open: true, policyVersion: "2026-12-12.adults-v1" }));
   await assertFails(getDoc(doc(db, marker)));
   await assertFails(setDoc(doc(other, "students/student-b"), profile("student-b")));
   await assertFails(updateDoc(doc(db, "students/student-a"), {
-    consentVersion: "2026-10-26.v1",
+    consentVersion: "2026-12-12.adults-v1",
     consentedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }));
   await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
   await env.withSecurityRulesDisabled(async (context) =>
-    setDoc(doc(context.firestore(), marker), { enabled: false }),
+    setDoc(doc(context.firestore(), marker), { open: false, policyVersion: "2026-12-12.adults-v1" }),
   );
   await assertFails(setDoc(doc(other, "students/student-b"), profile("student-b")));
   await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
@@ -126,6 +127,8 @@ test("forged status, identity, email, role and timestamps are denied", async () 
   for (const changes of [
     { status: "approved" },
     { adultDeclared: false },
+    { transferConsented: false },
+    { consentWithdrawnAt: serverTimestamp() },
     { adultAgeReviewed: true },
     { uid: "student-b" },
     { email: "other@example.test" },
@@ -140,6 +143,9 @@ test("forged status, identity, email, role and timestamps are denied", async () 
   const withoutAge = profile();
   delete withoutAge.adultDeclared;
   await assertFails(setDoc(ref, withoutAge));
+  const withoutTransfer = profile();
+  delete withoutTransfer.transferConsented;
+  await assertFails(setDoc(ref, withoutTransfer));
   await assertFails(
     setDoc(doc(db, "students/student-b"), profile("student-b")),
   );
@@ -266,7 +272,7 @@ test("consent renewal preserves status and cannot elevate privileges", async () 
   await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
   await assertSucceeds(
     updateDoc(doc(db, "students/student-a"), {
-      consentVersion: "2026-10-26.v1",
+      consentVersion: "2026-12-12.adults-v1",
       consentedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     }),
@@ -274,7 +280,7 @@ test("consent renewal preserves status and cannot elevate privileges", async () 
   await assertSucceeds(getDoc(doc(db, "restrictedContent/lesson")));
   await assertFails(
     updateDoc(doc(db, "students/student-a"), {
-      consentVersion: "2026-10-26.v1",
+      consentVersion: "2026-12-12.adults-v1",
       consentedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       status: "suspended",
@@ -310,4 +316,41 @@ test("adult declaration alone does not permit protected access", async () => {
   );
   await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
   await assertFails(updateDoc(doc(db, "students/student-a"), { adultAgeReviewed: true }));
+});
+
+test("wrong policy version or forged admission control cannot open enrollment", async () => {
+  await seed("approved");
+  const db = student();
+  await env.withSecurityRulesDisabled(async (c) =>
+    setDoc(doc(c.firestore(), "system/admissions"), { open: true, policyVersion: "old" }),
+  );
+  await assertFails(setDoc(doc(student("student-b"), "students/student-b"), profile("student-b")));
+  await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
+  await assertFails(updateDoc(doc(db, "system/admissions"), { policyVersion: "2026-12-12.adults-v1" }));
+});
+test("withdrawal is available while closed and permanently blocks client renewal and restricted reads", async () => {
+  await seed("approved");
+  const db = student();
+  const ref = doc(db, "students/student-a");
+  await assertSucceeds(getDoc(doc(db, "restrictedContent/lesson")));
+  await assertFails(updateDoc(ref, { consentWithdrawnAt: new Date(0), updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { consentWithdrawnAt: serverTimestamp(), updatedAt: serverTimestamp(), status: "approved", adultAgeReviewed: false }));
+  await env.withSecurityRulesDisabled(async (c) =>
+    setDoc(doc(c.firestore(), "system/admissions"), { open: false, policyVersion: "2026-12-12.adults-v1" }),
+  );
+  await assertSucceeds(updateDoc(ref, { consentWithdrawnAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  await env.withSecurityRulesDisabled(async (c) =>
+    setDoc(doc(c.firestore(), "system/admissions"), { open: true, policyVersion: "2026-12-12.adults-v1" }),
+  );
+  await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
+  await assertFails(updateDoc(ref, { consentVersion: "2026-12-12.adults-v1", consentedAt: serverTimestamp(), transferConsented: true, updatedAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(ref));
+});
+test("current version without affirmative transfer consent does not grant access", async () => {
+  await seed("approved");
+  const db = student();
+  await env.withSecurityRulesDisabled(async (c) =>
+    updateDoc(doc(c.firestore(), "students/student-a"), { transferConsented: false }),
+  );
+  await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
 });
