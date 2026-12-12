@@ -50,6 +50,8 @@ const profile = (uid = "student-a", status = "pending") => ({
   email: `${uid}@example.test`,
   displayName: "طالب اختبار محلي",
   status,
+  adultDeclared: true,
+  ...(status === "approved" ? { adultAgeReviewed: true } : {}),
   createdAt: serverTimestamp(),
   updatedAt: serverTimestamp(),
   consentVersion: "2026-10-26.v1",
@@ -123,6 +125,8 @@ test("forged status, identity, email, role and timestamps are denied", async () 
   const ref = doc(db, "students/student-a");
   for (const changes of [
     { status: "approved" },
+    { adultDeclared: false },
+    { adultAgeReviewed: true },
     { uid: "student-b" },
     { email: "other@example.test" },
     { role: "admin" },
@@ -133,6 +137,9 @@ test("forged status, identity, email, role and timestamps are denied", async () 
   ]) {
     await assertFails(setDoc(ref, { ...profile(), ...changes }));
   }
+  const withoutAge = profile();
+  delete withoutAge.adultDeclared;
+  await assertFails(setDoc(ref, withoutAge));
   await assertFails(
     setDoc(doc(db, "students/student-b"), profile("student-b")),
   );
@@ -140,6 +147,7 @@ test("forged status, identity, email, role and timestamps are denied", async () 
 test("client cannot approve, change or delete an application even with forged admin claim", async () => {
   await seed();
   const db = student();
+  await assertFails(updateDoc(doc(db, "students/student-a"), { adultAgeReviewed: true }));
   await assertFails(
     updateDoc(doc(db, "students/student-a"), { status: "approved" }),
   );
@@ -292,4 +300,14 @@ test("administrator registry, private reasons and audit cannot be read or writte
     await assertFails(setDoc(doc(db, path), { active: true, role: "admin" }));
     await assertFails(getDoc(doc(db, path)));
   }
+});
+
+test("adult declaration alone does not permit protected access", async () => {
+  await seed("approved");
+  const db = student();
+  await env.withSecurityRulesDisabled(async (c) =>
+    updateDoc(doc(c.firestore(), "students/student-a"), { adultAgeReviewed: false }),
+  );
+  await assertFails(getDoc(doc(db, "restrictedContent/lesson")));
+  await assertFails(updateDoc(doc(db, "students/student-a"), { adultAgeReviewed: true }));
 });
