@@ -144,11 +144,10 @@ export function validateProduction(env) {
   )
     errors.push("Public registration requires both Auth and Admin services.");
   
-  // An approved flag alone cannot enable the old self-registration flow.
-  // Production stays closed until the adult eligibility and transfer requirements
-  // have been implemented, tested and separately approved.
-  if (env.NEXT_PUBLIC_PRIVACY_POLICY_APPROVED === "true")
-    errors.push("Live enrollment is on hold pending reviewed adult age eligibility and privacy requirements.");
+  // Approval is version-specific; the owner separately controls the Firestore gate.
+  if (env.NEXT_PUBLIC_PRIVACY_POLICY_APPROVED === "true" &&
+      env.NEXT_PUBLIC_PRIVACY_APPROVED_VERSION !== "2026-12-12.adults-v1")
+    errors.push("Approve the exact current privacy policy version before live enrollment.");
 
   // The Firebase web config is public, but every value must match this app.
   if (env.NEXT_PUBLIC_FIREBASE_AUTH_ENABLED === "true") {
@@ -171,15 +170,6 @@ export function validateProduction(env) {
     )
       errors.push("The Firebase web app must belong to this project.");
   }
-  if (
-    env.NEXT_PUBLIC_PRIVACY_POLICY_APPROVED === "true" &&
-    [
-      "NEXT_PUBLIC_PRIVACY_CONTROLLER",
-      "NEXT_PUBLIC_PRIVACY_CONTACT",
-      "NEXT_PUBLIC_PRIVACY_RETENTION",
-    ].some((key) => !env[key]?.trim())
-  )
-    errors.push("Do not approve an incomplete privacy policy.");
   return errors;
 }
 

@@ -5,6 +5,8 @@ export type StudentRow = {
   status: string;
   createdAt: string | null;
   consentVersion: string;
+  transferConsented: boolean;
+  consentWithdrawn: boolean;
   adultDeclared: boolean;
   adultAgeReviewed: boolean;
   version: string;

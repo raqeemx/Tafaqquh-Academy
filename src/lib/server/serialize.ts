@@ -21,6 +21,8 @@ export function studentRow(snapshot: DocumentSnapshot) {
     status: String(data.status ?? "unknown"),
     createdAt: iso(data.createdAt),
     consentVersion: String(data.consentVersion ?? ""),
+    transferConsented: data.transferConsented === true,
+    consentWithdrawn: Object.prototype.hasOwnProperty.call(data, "consentWithdrawnAt"),
     adultDeclared: data.adultDeclared === true,
     adultAgeReviewed: data.adultAgeReviewed === true,
     version: version(snapshot),

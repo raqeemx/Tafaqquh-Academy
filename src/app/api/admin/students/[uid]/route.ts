@@ -9,7 +9,7 @@ import {
   safeId,
 } from "@/lib/server/api";
 import { studentRow, version } from "@/lib/server/serialize";
-import { PRIVACY_VERSION, isPrivacyApproved } from "@/lib/privacy/policy";
+import { ADMISSIONS_CONTROL, isAdmissionsOpen, isPrivacyApproved, hasCurrentConsent } from "@/lib/privacy/policy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ uid: string }> };
@@ -152,11 +152,11 @@ export async function POST(request: Request, context: Context) {
         throw new ApiError(409, "هذا الإجراء غير مناسب لحالة الطلب الحالية.");
       if (
         ["approve", "enroll"].includes(action) &&
-        student.data()?.consentVersion !== PRIVACY_VERSION
+        !hasCurrentConsent(student.data())
       )
         throw new ApiError(
           409,
-          "يجب أن يؤكد الطالب موافقته على إصدار سياسة الخصوصية الحالي.",
+          "يلزم وجود موافقة خصوصية ونقل بيانات سارية وغير مسحوبة.",
         );
       if (
         ["approve", "enroll"].includes(action) &&
@@ -164,6 +164,11 @@ export async function POST(request: Request, context: Context) {
           (action === "enroll" && student.data()?.adultAgeReviewed !== true))
       )
         throw new ApiError(409, "لم تُستوفَ أهلية التسجيل للبالغين.");
+      if (["approve", "enroll"].includes(action)) {
+        const gate = await tx.get(db.doc(ADMISSIONS_CONTROL));
+        if (!isAdmissionsOpen(gate.data()))
+          throw new ApiError(409, "التسجيل ومنح الوصول مغلقان حاليًا.");
+      }
       if (programId) {
         const program = await tx.get(db.doc(`programs/${programId}`));
         if (

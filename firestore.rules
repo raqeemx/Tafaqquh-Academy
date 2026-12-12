@@ -1,20 +1,26 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default closed. The legacy self-registration protocol is only exercised
-    // by isolated emulator fixtures; never create this marker in production.
-    // Clients cannot read or write it. Replace with reviewed enrollment rules
-    // before the public service is opened.
-    function legacyEnrollmentTestOpen() {
-      return exists(/databases/$(database)/documents/system/legacyEnrollmentTest)
-        && get(/databases/$(database)/documents/system/legacyEnrollmentTest).data.enabled == true;
+    // Owner-only control, absent/closed/wrong policy version denies live admissions.
+    // No client can set this document. Production and tests use the same rules.
+    function admissionsOpen() {
+      let gate = get(/databases/$(database)/documents/system/admissions).data;
+      return gate.open == true && gate.policyVersion == '2026-12-12.adults-v1';
     }
     function owner(uid) { return request.auth != null && request.auth.uid == uid; }
-    function currentConsent(data) { return data.consentVersion == '2026-10-26.v1' && data.consentedAt == request.time; }
+    function currentConsent(data) {
+      return data.consentVersion == '2026-12-12.adults-v1'
+        && data.transferConsented == true
+        && !('consentWithdrawnAt' in data)
+        && data.consentedAt == request.time;
+    }
     function approved() {
       let profile = get(/databases/$(database)/documents/students/$(request.auth.uid)).data;
-      return request.auth != null && legacyEnrollmentTestOpen() && request.auth.token.email_verified == true
-        && profile.status == 'approved' && profile.adultDeclared == true && profile.adultAgeReviewed == true && profile.consentVersion == '2026-10-26.v1';
+      return request.auth != null && admissionsOpen() && request.auth.token.email_verified == true
+        && profile.status == 'approved' && profile.adultDeclared == true
+        && profile.adultAgeReviewed == true
+        && profile.consentVersion == '2026-12-12.adults-v1' && profile.transferConsented == true
+        && !('consentWithdrawnAt' in profile);
     }
     function enrolled(programId) {
       return programId is string && approved()
@@ -24,21 +30,31 @@ service cloud.firestore {
     match /students/{uid} {
       allow get: if owner(uid);
       allow list: if false;
-      allow create: if owner(uid) && legacyEnrollmentTestOpen()
-        && request.resource.data.keys().hasAll(['uid', 'email', 'displayName', 'status', 'adultDeclared', 'createdAt', 'updatedAt', 'consentVersion', 'consentedAt'])
-        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'status', 'adultDeclared', 'createdAt', 'updatedAt', 'consentVersion', 'consentedAt'])
+      allow create: if owner(uid) && admissionsOpen()
+        && request.resource.data.keys().hasAll(['uid', 'email', 'displayName', 'status', 'adultDeclared', 'createdAt', 'updatedAt', 'consentVersion', 'consentedAt', 'transferConsented'])
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'status', 'adultDeclared', 'createdAt', 'updatedAt', 'consentVersion', 'consentedAt', 'transferConsented'])
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
+        && request.resource.data.email is string
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2 && request.resource.data.displayName.size() <= 100
         && request.resource.data.adultDeclared == true
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
         && currentConsent(request.resource.data);
-      // Legacy students may renew consent, never their name, identity, status or role.
-      allow update: if owner(uid) && legacyEnrollmentTestOpen() && resource.data.adultDeclared == true
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentVersion', 'consentedAt', 'updatedAt'])
-        && currentConsent(request.resource.data) && request.resource.data.updatedAt == request.time;
+      // Renewal does not modify age review, identity, status, or role.
+      // Withdrawal is always available, even while admission is closed.
+      // A withdrawn record is never reopened by a client-side consent update.
+      allow update: if owner(uid) && !('consentWithdrawnAt' in resource.data)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (admissionsOpen() && resource.data.adultDeclared == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentVersion', 'consentedAt', 'transferConsented', 'updatedAt'])
+            && currentConsent(request.resource.data))
+          ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentWithdrawnAt', 'updatedAt'])
+            && request.resource.data.consentWithdrawnAt == request.time)
+        );
       allow delete: if false;
       match /enrollments/{programId} {
         allow read: if owner(uid);
@@ -53,7 +69,7 @@ service cloud.firestore {
       allow read: if resource.data.published == true && enrolled(resource.data.programId);
       allow write: if false;
     }
-    // Administrator records, reasons and audit events are never client-accessible.
+    // Administrator records, control record, reasons and audit events are private.
     match /{document=**} { allow read, write: if false; }
   }
 }
