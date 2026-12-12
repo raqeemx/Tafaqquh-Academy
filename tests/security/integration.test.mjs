@@ -287,6 +287,9 @@ test(
           .status,
         403,
       ); // approval != enrollment
+      const reviewed = (await profile.get()).data();
+      assert.equal(reviewed.adultAgeReviewed, true);
+      assert.ok(reviewed.adultAgeReviewedAt.toMillis() > 0);
       const adminToken = await signInToken("admin@example.test");
       assert.equal(
         (
@@ -460,6 +463,22 @@ test(
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      // An administrator cannot approve a profile that lacks the applicant's age declaration.
+      await db.doc(`students/${second.uid}`).update({ adultDeclared: false });
+      const withoutAge = await (
+        await api(`/api/admin/students/${second.uid}`, adminToken)
+      ).json();
+      assert.equal(
+        (await api(`/api/admin/students/${second.uid}`, adminToken, {
+          action: "approve",
+          adultAgeReviewed: true,
+          expectedVersion: withoutAge.student.version,
+          requestId: crypto.randomUUID(),
+        })).status,
+        409,
+      );
+      assert.equal((await db.doc(`students/${second.uid}`).get()).data().status, "pending");
+      await db.doc(`students/${second.uid}`).update({ adultDeclared: true });
       const secondDetail = await (
         await api(`/api/admin/students/${second.uid}`, adminToken)
       ).json();
