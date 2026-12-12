@@ -14,7 +14,7 @@ service cloud.firestore {
     function approved() {
       let profile = get(/databases/$(database)/documents/students/$(request.auth.uid)).data;
       return request.auth != null && legacyEnrollmentTestOpen() && request.auth.token.email_verified == true
-        && profile.status == 'approved' && profile.consentVersion == '2026-10-26.v1';
+        && profile.status == 'approved' && profile.adultDeclared == true && profile.adultAgeReviewed == true && profile.consentVersion == '2026-10-26.v1';
     }
     function enrolled(programId) {
       return programId is string && approved()
@@ -25,17 +25,18 @@ service cloud.firestore {
       allow get: if owner(uid);
       allow list: if false;
       allow create: if owner(uid) && legacyEnrollmentTestOpen()
-        && request.resource.data.keys().hasAll(['uid', 'email', 'displayName', 'status', 'createdAt', 'updatedAt', 'consentVersion', 'consentedAt'])
-        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'status', 'createdAt', 'updatedAt', 'consentVersion', 'consentedAt'])
+        && request.resource.data.keys().hasAll(['uid', 'email', 'displayName', 'status', 'adultDeclared', 'createdAt', 'updatedAt', 'consentVersion', 'consentedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'status', 'adultDeclared', 'createdAt', 'updatedAt', 'consentVersion', 'consentedAt'])
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2 && request.resource.data.displayName.size() <= 100
+        && request.resource.data.adultDeclared == true
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
         && currentConsent(request.resource.data);
       // Legacy students may renew consent, never their name, identity, status or role.
-      allow update: if owner(uid) && legacyEnrollmentTestOpen()
+      allow update: if owner(uid) && legacyEnrollmentTestOpen() && resource.data.adultDeclared == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentVersion', 'consentedAt', 'updatedAt'])
         && currentConsent(request.resource.data) && request.resource.data.updatedAt == request.time;
       allow delete: if false;
