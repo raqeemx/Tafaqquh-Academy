@@ -31,8 +31,13 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const id = params.get("scan");
     if (!id) {
-      const roots = await Promise.all(driveRoots().map(driveFile));
-      return json({ roots: roots.map((r) => ({ id: r.id, name: r.name })) });
+      const roots = await Promise.all(driveRoots().map(async (id) => {
+        const root = await driveFile(id);
+        if (root.id !== id || root.trashed || root.mimeType !== folderMime)
+          throw new ApiError(409, "المجلد المعتمد غير متاح للفهرسة.");
+        return { id: root.id, name: root.name };
+      }));
+      return json({ roots });
     }
     if (!safeId(id)) throw new ApiError(400, "معرف غير صالح.");
     const scan = await db.doc(`driveScans/${id}`).get();
@@ -43,6 +48,9 @@ export async function GET(request: Request) {
         410,
         "انتهت المعاينة بعد سبعة أيام؛ ابدأ معاينة جديدة.",
       );
+    const rootId = scan.data()?.rootId;
+    if (!safeId(rootId)) throw new ApiError(409, "المعاينة غير صالحة.");
+    await allowedRoot(rootId);
     let q = db
       .collection(`driveScans/${id}/candidates`)
       .orderBy(FieldPath.documentId())
@@ -140,7 +148,7 @@ export async function POST(request: Request) {
         queue[0] = { ...folder, pageToken: page.nextPageToken };
       else queue.shift();
       for (const file of page.files) {
-        if (!safeId(file.id) || file.trashed) continue;
+        if (!safeId(file.id) || file.trashed || !file.parents?.includes(folder.id)) continue;
         const path = `${folder.path}/${file.name}`;
         if (path.length > 1000)
           throw new ApiError(400, "المسار أطول من الحد؛ اختر مجلدًا أصغر.");

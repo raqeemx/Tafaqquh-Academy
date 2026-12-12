@@ -1,5 +1,6 @@
 import "server-only";
 import { driveAccessToken } from "./auth";
+import { isProductionDriveContext, productionDriveConfig } from "./production-config.mjs";
 import { ApiError, safeId } from "@/lib/server/api";
 export const folderMime = "application/vnd.google-apps.folder";
 export type DriveFile = {
@@ -80,6 +81,13 @@ export function driveRoots() {
       503,
       "تكامل Drive غير مفعّل. يلزم إذن القراءة وإعداد هوية الخادم أولًا.",
     );
+  if (isProductionDriveContext(process.env)) {
+    try {
+      return [productionDriveConfig(process.env).rootId];
+    } catch {
+      throw new ApiError(503, "إعداد فهرسة Drive في الإنتاج غير صالح. راجع إعدادات الخادم.");
+    }
+  }
   const roots = (process.env.DRIVE_ALLOWED_ROOTS ?? "")
     .split(",")
     .map((s) => s.trim())

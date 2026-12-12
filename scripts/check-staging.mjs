@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { validateAdminCredentialMode } from "../src/lib/firebase/service-account-config.mjs";
+import { productionDriveConfig } from "../src/lib/drive/production-config.mjs";
 const productionProject = "tafaqquh-academy";
 const productionNumber = "1030580627418";
 const publicKeys = [
@@ -122,8 +123,17 @@ export function validateProduction(env) {
     errors.push("Production must never use Firebase emulators.");
   if (env.GOOGLE_APPLICATION_CREDENTIALS)
     errors.push("Do not deploy a service-account key file on Vercel.");
-  if (env.DRIVE_ENABLED === "true" || env.DRIVE_MEDIA_ENABLED === "true")
-    errors.push("Live Google Drive remains disabled pending separate approval.");
+  // The reviewed production integration can only index metadata. Playback
+  // remains blocked even if an operator changes the media flag.
+  if (env.DRIVE_MEDIA_ENABLED === "true")
+    errors.push("Production Drive media remains disabled pending separate review.");
+  if (env.DRIVE_ENABLED === "true") {
+    try {
+      productionDriveConfig(env);
+    } catch {
+      errors.push("Production Drive requires the dedicated metadata-only reader and one approved root.");
+    }
+  }
   if (
     env.FIREBASE_ADMIN_ENABLED === "true" &&
     env.NEXT_PUBLIC_FIREBASE_AUTH_ENABLED !== "true"
@@ -203,6 +213,9 @@ export function validateCloudBuild(env) {
     (env.APP_ENV !== "production" || env.NEXT_PUBLIC_APP_ENV !== "production")
   )
     errors.push("Live Firebase requires the explicit production environment.");
+  if (env.VERCEL === "1" && env.VERCEL_ENV !== "production" &&
+    (env.DRIVE_ENABLED === "true" || env.DRIVE_MEDIA_ENABLED === "true"))
+    errors.push("Do not connect Vercel previews to live Drive.");
   if (
     env.VERCEL === "1" &&
     env.VERCEL_ENV === "preview" &&
